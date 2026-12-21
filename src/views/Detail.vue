@@ -37,6 +37,25 @@ const goToChat = () => {
   router.push({ name: 'chat', query: { city: tripData.value ? tripData.value.city : '' } });
 };
 
+// Hand the whole plan to the assistant so the answer is about this itinerary, not a generic one.
+const explainWithAi = () => {
+  const plan = tripData.value;
+  const summary = plan.dailyItinerary
+    .map((day) => `Day ${day.day}: ${day.morning.spot}, ${day.afternoon.spot}, ${day.evening.spot}`)
+    .join('; ');
+  const ask = `Explain this ${plan.days}-day ${plan.city} plan: why these spots, and what should I change if I have less money?`;
+  router.push({
+    name: 'chat',
+    query: {
+      city: plan.city,
+      days: plan.days,
+      budget: plan.totalBudget,
+      plan: summary,
+      ask
+    }
+  });
+};
+
 const goBack = () => {
   router.back();
 };
@@ -160,6 +179,7 @@ const handlePrint = () => {
           <div class="overview-actions no-print">
             <van-button size="small" plain type="primary" icon="share-o" @click="handleShare">Share</van-button>
             <van-button size="small" plain type="primary" icon="printer" @click="handlePrint">Save as PDF</van-button>
+            <van-button size="small" plain type="primary" icon="bulb-o" @click="explainWithAi">Explain with AI</van-button>
           </div>
         </div>
         <van-collapse class="trip-collapse" v-model="activeDays">
@@ -332,6 +352,7 @@ const handlePrint = () => {
 }
 .overview-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 }

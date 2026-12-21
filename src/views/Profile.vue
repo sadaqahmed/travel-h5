@@ -1,17 +1,54 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showConfirmDialog, showToast } from 'vant'
 import { deleteTrip, getTrips } from '../utils/api'
 import { demoMode } from '../utils/mode'
 import { theme, toggleTheme } from '../utils/theme'
 import { getUserId } from '../utils/request'
+import { clearLlmConfig, getLlmConfig, setLlmConfig } from '../utils/llm'
 
 const router = useRouter()
 const trips = ref([])
 const loading = ref(false)
 const errorMsg = ref('')
 const userId = getUserId()
+
+// The key is kept in this browser only; the fields below start from whatever is saved.
+const savedConfig = getLlmConfig()
+const aiForm = reactive({
+  baseUrl: savedConfig.baseUrl,
+  model: savedConfig.model,
+  apiKey: savedConfig.apiKey
+})
+const savedKey = ref(savedConfig.apiKey)
+
+const keyStatus = computed(() => {
+  if (!savedKey.value) return 'No key saved'
+  return `Connected key ending in ••••${savedKey.value.slice(-4)}`
+})
+
+const saveAiSettings = () => {
+  const config = setLlmConfig({
+    baseUrl: aiForm.baseUrl,
+    model: aiForm.model,
+    apiKey: aiForm.apiKey
+  })
+  aiForm.baseUrl = config.baseUrl
+  aiForm.model = config.model
+  aiForm.apiKey = config.apiKey
+  savedKey.value = config.apiKey
+  showToast(config.apiKey ? 'AI settings saved' : 'Saved without a key')
+}
+
+const clearAiSettings = () => {
+  const config = clearLlmConfig()
+  aiForm.baseUrl = config.baseUrl
+  aiForm.model = config.model
+  aiForm.apiKey = ''
+  savedKey.value = ''
+  showToast('AI settings cleared')
+}
 
 const totalDays = computed(() => trips.value.reduce((sum, t) => sum + t.plan.days, 0))
 
@@ -84,6 +121,30 @@ onMounted(loadTrips)
         </van-cell>
       </div>
 
+      <div class="card ai-card">
+        <div class="section-title">AI settings</div>
+        <div class="ai-hint">
+          Add any OpenAI-compatible endpoint and key to get real answers in Chat. Nothing else in the app needs it.
+        </div>
+        <van-field v-model="aiForm.baseUrl" label="Endpoint" placeholder="https://api.openai.com/v1" />
+        <van-field v-model="aiForm.model" label="Model" placeholder="gpt-4o-mini" />
+        <van-field
+          v-model="aiForm.apiKey"
+          class="ai-key-field"
+          type="password"
+          label="API key"
+          placeholder="sk-..."
+          autocomplete="off" />
+        <div class="ai-status">{{ keyStatus }}</div>
+        <div class="ai-actions">
+          <van-button size="small" type="primary" @click="saveAiSettings">Save</van-button>
+          <van-button size="small" plain type="primary" @click="clearAiSettings">Clear</van-button>
+        </div>
+        <div class="ai-privacy">
+          The key stays in this browser and is sent only to the endpoint above.
+        </div>
+      </div>
+
       <div class="section-title">Saved Trips</div>
       <van-loading v-if="loading" type="spinner" class="center" />
       <div v-else-if="errorMsg" class="center">
@@ -119,6 +180,13 @@ onMounted(loadTrips)
 .profile-stats b { display: block; font-size: 20px; color: var(--accent); }
 .profile-stats span { font-size: 12px; color: var(--text-muted); }
 .theme-card { padding: 0; }
+.ai-card { padding: 16px 0 16px; }
+.ai-card .section-title { padding: 0 16px; }
+.ai-hint { padding: 0 16px 8px; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+.ai-key-field :deep(input) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.5px; }
+.ai-status { padding: 4px 16px; font-size: 13px; color: var(--text-muted); }
+.ai-actions { display: flex; gap: 8px; padding: 8px 16px 0; }
+.ai-privacy { padding: 12px 16px 0; font-size: 12px; color: var(--text-muted); line-height: 1.5; }
 .section-title { font-size: 16px; font-weight: bold; color: var(--text); margin-bottom: 12px; }
 .center { text-align: center; padding: 24px 0; }
 .delete-btn { height: 100%; }

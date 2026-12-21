@@ -152,7 +152,7 @@ export async function fetchStream(url, data, onChunk, onComplete, onError) {
 }
 
 // Types the offline answer out word by word so the chat still feels alive without a backend.
-const streamDemoReply = (reply, onChunk, onComplete) => {
+export const streamDemoReply = (reply, onChunk, onComplete) => {
   const words = reply.split(' ');
   let index = 0;
   const next = () => {
@@ -167,8 +167,11 @@ const streamDemoReply = (reply, onChunk, onComplete) => {
   setTimeout(next, 200);
 };
 
-/** Chat with the assistant: streams from the backend, or replays a local answer offline. */
-export function streamChat({ message, city }, onChunk, onComplete) {
+/**
+ * Chat with the assistant: streams from the backend, or replays a local answer offline.
+ * `onUnavailable` lets the caller answer with its own provider instead of the demo reply.
+ */
+export function streamChat({ message, city }, onChunk, onComplete, onUnavailable) {
   let delivered = false;
   fetchStream(
     'chat',
@@ -184,6 +187,10 @@ export function streamChat({ message, city }, onChunk, onComplete) {
         return;
       }
       enableDemoMode();
+      if (onUnavailable) {
+        onUnavailable();
+        return;
+      }
       streamDemoReply(demoChatReply({ message, city }), onChunk, onComplete);
     }
   );

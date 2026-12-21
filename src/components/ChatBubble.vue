@@ -6,6 +6,7 @@
         <template v-if="message.content">{{ message.content }}</template>
       </div>
     </div>
+    <div class="ai-badge" v-if="message.role !== 'user' && message.model">Powered by {{ message.model }}</div>
     <div class="message-time" v-if="showTime">{{ formatTime }}</div>
   </div>
 </template>

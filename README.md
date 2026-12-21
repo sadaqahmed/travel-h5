@@ -11,7 +11,6 @@
 [![Vite](https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white)](https://vite.dev/)
 [![Axios](https://img.shields.io/badge/Axios-SSE%20stream-5a29e4)](https://axios-http.com/)
 [![Backend](https://img.shields.io/badge/Backend-Spring%20Boot-6db33f?logo=springboot&logoColor=white)](#api-surface)
-[![Live demo](https://img.shields.io/badge/Live%20demo-sadaqahmed.github.io-2ce8c0)](https://sadaqahmed.github.io/travel-h5/)
 [![PRs](https://img.shields.io/badge/PRs-welcome-brightgreen)](#contributing)
 
 </div>
@@ -39,22 +38,16 @@ It is the front end of a full-stack project. All planning, saving and conversati
 - **Graceful degradation** — if the backend is unreachable, the app falls back to a built-in city list and shows a retry state instead of a blank screen.
 - **Mobile-first UI** — Vant 4 components, sticky nav bars, bottom tab bar and a 750 px max-width layout that still looks sane on desktop.
 
-## Try it now
+## AI that works without a backend
 
-**→ [sadaqahmed.github.io/travel-h5](https://sadaqahmed.github.io/travel-h5/)**
+The hosted build has no server to keep an API key on, so the assistant is **bring-your-own-key**: paste an OpenAI-compatible key in *Profile → AI settings* and the browser talks to the provider directly.
 
-The hosted build has no backend, so it runs on the offline demo engine: pick a city, a budget and a number of days and you get a full plan generated in the browser.
+- The key is stored in `localStorage` on your device and is sent only to the endpoint you configure — never to this app.
+- The chat streams tokens, supports Stop, and is aborted when you leave the page.
+- When you arrive from a plan, the city, budget, days and a day-by-day summary are folded into the system prompt, so answers are about *your* trip.
+- **Three tiers, in order:** the Spring Boot backend if it is running → your own model if a key is saved → the built-in demo replies with a visible notice. No tier ever fails silently.
+- Errors are turned into readable sentences: a rejected key says so, a 429 says to wait, and a blocked endpoint says the endpoint was unreachable (some providers refuse browser CORS requests).
 
-## What's new in v2
-
-- **Offline demo engine** — every API call falls back to a local generator (12 cities, deterministic plans, keyword-aware chat replies). An "Offline demo" badge makes the state explicit instead of pretending a server answered.
-- **Installable PWA** — manifest plus a service worker whose shell strategy is **network-first**: a cache-first shell silently served the previous bundle after a deploy, which looks exactly like a broken app.
-- **Dark mode** — real token sets with Vant variable overrides, persisted in `localStorage` and seeded from `prefers-color-scheme`.
-- **Budget chart** — an SVG donut plus per-line bars, with remaining / over-budget called out.
-- **Packing checklist** — per trip, editable, persisted, with progress.
-- **Share & export** — Web Share API with a clipboard fallback, and print CSS so "Save as PDF" produces a clean plan.
-- **Favourites and search** — star cities, filter the list, skeleton placeholders while it loads.
-- **Hash routing** — deep links survive on any static host, including GitHub Pages.
 ## Pages
 
 | Route | Page | What it does |

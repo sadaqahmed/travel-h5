@@ -159,6 +159,19 @@ body {
   background: var(--accent-soft);
 }
 
+/* Caption under an AI reply that came from the user's own provider. */
+.ai-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  letter-spacing: 0.2px;
+  color: var(--text-muted);
+  background: var(--panel-soft);
+  border: 1px solid var(--border);
+}
+
 /* Route entrance: a plain CSS animation on the view root, so mounting never
    depends on a transitionend event that may not fire. */
 .page-container {
