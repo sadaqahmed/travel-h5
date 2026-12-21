@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showConfirmDialog, showToast } from 'vant'
 import { deleteTrip, getTrips } from '../utils/api'
+import { demoMode } from '../utils/mode'
+import { theme, toggleTheme } from '../utils/theme'
 import { getUserId } from '../utils/request'
 
 const router = useRouter()
@@ -24,7 +26,7 @@ const loadTrips = async () => {
       errorMsg.value = (res && res.message) || 'Failed to load saved trips.'
     }
   } catch (e) {
-    errorMsg.value = 'Cannot reach the server. Please check that the backend is running.'
+    errorMsg.value = 'Could not load saved trips.'
   } finally {
     loading.value = false
   }
@@ -56,10 +58,14 @@ onMounted(loadTrips)
 
 <template>
   <div class="page-container">
-    <van-nav-bar title="My Profile" />
+    <van-nav-bar title="My Profile">
+      <template #right>
+        <span v-if="demoMode" class="offline-badge">Offline demo</span>
+      </template>
+    </van-nav-bar>
     <div class="page-content">
       <div class="card profile-card">
-        <van-icon name="user-circle-o" size="48" color="#1989fa" />
+        <van-icon name="user-circle-o" size="48" color="var(--accent)" />
         <div class="profile-info">
           <div class="profile-name">Traveller</div>
           <div class="profile-id">ID: {{ userId.slice(0, 12) }}</div>
@@ -68,6 +74,14 @@ onMounted(loadTrips)
           <div><b>{{ trips.length }}</b><span>Trips</span></div>
           <div><b>{{ totalDays }}</b><span>Days</span></div>
         </div>
+      </div>
+
+      <div class="card theme-card">
+        <van-cell title="Dark mode" :border="false">
+          <template #right-icon>
+            <van-switch :model-value="theme === 'dark'" size="20" @update:model-value="toggleTheme" />
+          </template>
+        </van-cell>
       </div>
 
       <div class="section-title">Saved Trips</div>
@@ -94,17 +108,18 @@ onMounted(loadTrips)
 </template>
 
 <style scoped>
-.page-container { min-height: 100vh; background-color: #f5f5f5; padding-bottom: 70px; }
+.page-container { min-height: 100vh; background-color: var(--bg); padding-bottom: 70px; }
 .page-content { padding: 16px; }
-.card { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+.card { background: var(--panel); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow); }
 .profile-card { display: flex; align-items: center; gap: 12px; }
 .profile-info { flex: 1; }
-.profile-name { font-size: 18px; font-weight: 600; }
-.profile-id { font-size: 12px; color: #969799; margin-top: 4px; }
+.profile-name { font-size: 18px; font-weight: 600; color: var(--text); }
+.profile-id { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
 .profile-stats { display: flex; gap: 20px; text-align: center; }
-.profile-stats b { display: block; font-size: 20px; color: #1989fa; }
-.profile-stats span { font-size: 12px; color: #969799; }
-.section-title { font-size: 16px; font-weight: bold; margin-bottom: 12px; }
+.profile-stats b { display: block; font-size: 20px; color: var(--accent); }
+.profile-stats span { font-size: 12px; color: var(--text-muted); }
+.theme-card { padding: 0; }
+.section-title { font-size: 16px; font-weight: bold; color: var(--text); margin-bottom: 12px; }
 .center { text-align: center; padding: 24px 0; }
 .delete-btn { height: 100%; }
 </style>

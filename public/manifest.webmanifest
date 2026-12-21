@@ -1,0 +1,19 @@
+{
+  "name": "Travel Assistant — AI Trip Planner",
+  "short_name": "Travel",
+  "description": "Turn a city, a budget and a few days into a costed, hour-by-hour travel plan.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070b12",
+  "theme_color": "#2ce8c0",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -72,11 +72,12 @@ const getLabel = (key) => {
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  background: #f7f8fa;
+  background: var(--panel-soft);
   border-radius: 8px;
   margin-top: 8px;
   font-size: 16px;
   font-weight: 600;
+  color: var(--text);
 }
 
 .budget-line {
@@ -84,14 +85,14 @@ const getLabel = (key) => {
   justify-content: space-between;
   padding: 8px 16px 0;
   font-size: 14px;
-  color: #666;
+  color: var(--text-muted);
 }
 
-.budget-line.over { color: #ee0a24; }
-.budget-line.left { color: #07c160; }
+.budget-line.over { color: var(--danger); }
+.budget-line.left { color: var(--success); }
 
 .total-amount {
-  color: #ee0a24;
+  color: var(--danger);
   font-size: 18px;
 }
 </style>

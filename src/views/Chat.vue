@@ -41,7 +41,7 @@
 <script setup>
 import { ref, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { fetchStream } from '../utils/api'
+import { streamChat } from '../utils/api'
 import ChatBubble from '../components/ChatBubble.vue'
 
 const router = useRouter()
@@ -80,18 +80,13 @@ const fetchAIResponse = (userMessage) => {
   let fullResponse = ''
   const aiMessage = messages.value[messages.value.length - 1]
 
-  fetchStream('chat', { message: userMessage, city: cityContext },
+  streamChat({ message: userMessage, city: cityContext },
     (chunk) => {
       fullResponse += chunk
       aiMessage.content = fullResponse
       scrollToBottom()
     },
     () => {
-      isStreaming.value = false
-      scrollToBottom()
-    },
-    (error) => {
-      aiMessage.content = `Sorry, something went wrong: ${error}`
       isStreaming.value = false
       scrollToBottom()
     })
@@ -126,6 +121,7 @@ const sendMessage = (text) => {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  background: var(--bg);
   padding-bottom: 0px !important;
 }
 
@@ -151,7 +147,7 @@ const sendMessage = (text) => {
 
 .quick-title {
   font-size: 14px;
-  color: #999;
+  color: var(--text-muted);
   margin-bottom: 16px;
 }
 
@@ -171,7 +167,7 @@ const sendMessage = (text) => {
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  color: #999;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -180,15 +176,15 @@ const sendMessage = (text) => {
   bottom: 50px;
   left: 0;
   right: 0;
-  background: #fff;
+  background: var(--panel);
   padding: 8px 16px;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06);
   max-width: 750px;
   margin: 0 auto;
 }
 
 .chat-input-area :deep(.van-field) {
-  background: #f7f8fa;
+  background: var(--panel-soft);
   border-radius: 20px;
   padding: 8px 16px;
 }

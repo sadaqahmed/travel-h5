@@ -16,9 +16,10 @@ export function getUserId() {
   }
 }
 
+// A 5s timeout keeps the offline demo fallback fast when no backend is running.
 const request = axios.create({
   baseURL: API_BASE,
-  timeout: 20000
+  timeout: 5000
 });
 
 // Request interceptor: attach the anonymous user id to every call

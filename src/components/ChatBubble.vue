@@ -62,20 +62,20 @@ const formatTime = computed(() => {
 }
 
 .user-message .bubble-content {
-  background: #1989fa;
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-contrast);
   border-bottom-right-radius: 4px;
 }
 
 .ai-message .bubble-content {
-  background: #f5f5f5;
-  color: #323233;
+  background: var(--panel-soft);
+  color: var(--text);
   border-bottom-left-radius: 4px;
 }
 
 .message-time {
   font-size: 11px;
-  color: #999;
+  color: var(--text-muted);
   margin-top: 4px;
   padding: 0 4px;
 }

@@ -1,8 +1,36 @@
 import request, { API_BASE } from './request';
+import { enableDemoMode } from './mode';
+import {
+  DEMO_CITIES,
+  buildDemoPlan,
+  demoChatReply,
+  findLocalTrip,
+  removeLocalTrip,
+  readLocalTrips,
+  saveLocalTrip
+} from './demo';
+
+const ok = (data, message) => ({ success: true, code: 200, message, data });
+
+// Every endpoint tries the real backend first and falls back to the demo engine when
+// the request fails, times out or answers with a non-success envelope.
+const withFallback = async (call, fallback) => {
+  try {
+    const res = await call();
+    if (res && res.success) return res;
+  } catch (e) {
+    // Network error or timeout (5s) — fall through to the offline demo.
+  }
+  enableDemoMode();
+  return fallback();
+};
 
 /** Cities supported by the backend. */
 export function getCities() {
-  return request.get('/api/travel/cities');
+  return withFallback(
+    () => request.get('/api/travel/cities'),
+    () => ok(DEMO_CITIES, 'Cities generated locally')
+  );
 }
 
 /**
@@ -10,24 +38,47 @@ export function getCities() {
  * @param {{city: string, budget: number, days: number}} data
  */
 export function getTravelRecommend(data) {
-  return request.post('/api/travel/recommend', data);
+  return withFallback(
+    () => request.post('/api/travel/recommend', data),
+    () => ok(buildDemoPlan(data), 'Plan generated locally')
+  );
 }
 
 /** Save a trip (the server regenerates the plan from the same parameters). */
 export function saveTrip(data) {
-  return request.post('/api/trips', data);
+  return withFallback(
+    () => request.post('/api/trips', data),
+    () => ok(saveLocalTrip(data), 'Trip saved in this browser')
+  );
 }
 
 export function getTrips() {
-  return request.get('/api/trips');
+  return withFallback(
+    () => request.get('/api/trips'),
+    () => ok(readLocalTrips(), 'Trips loaded from this browser')
+  );
 }
 
 export function getTrip(id) {
-  return request.get(`/api/trips/${id}`);
+  return withFallback(
+    () => request.get(`/api/trips/${id}`),
+    () => {
+      const trip = findLocalTrip(id);
+      return trip
+        ? ok(trip, 'Trip loaded from this browser')
+        : { success: false, code: 404, message: 'This trip is not stored in this browser.', data: null };
+    }
+  );
 }
 
 export function deleteTrip(id) {
-  return request.delete(`/api/trips/${id}`);
+  return withFallback(
+    () => request.delete(`/api/trips/${id}`),
+    () => {
+      removeLocalTrip(id);
+      return ok(null, 'Trip deleted');
+    }
+  );
 }
 
 /**
@@ -50,11 +101,20 @@ export async function fetchStream(url, data, onChunk, onComplete, onError) {
   };
 
   try {
-    const response = await fetch(`${API_BASE}/api/travel/${url}`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-      headers: { 'Content-Type': 'application/json' }
-    });
+    // The 5s limit only covers the wait for response headers; a healthy stream may run longer.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    let response;
+    try {
+      response = await fetch(`${API_BASE}/api/travel/${url}`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timer);
+    }
     if (!response.ok || !response.body) {
       fail(`Server returned status ${response.status}`);
       return;
@@ -89,4 +149,42 @@ export async function fetchStream(url, data, onChunk, onComplete, onError) {
   } catch (error) {
     fail('Cannot connect to the server. Is the backend running?');
   }
+}
+
+// Types the offline answer out word by word so the chat still feels alive without a backend.
+const streamDemoReply = (reply, onChunk, onComplete) => {
+  const words = reply.split(' ');
+  let index = 0;
+  const next = () => {
+    if (index >= words.length) {
+      onComplete();
+      return;
+    }
+    onChunk((index === 0 ? '' : ' ') + words[index]);
+    index += 1;
+    setTimeout(next, 28);
+  };
+  setTimeout(next, 200);
+};
+
+/** Chat with the assistant: streams from the backend, or replays a local answer offline. */
+export function streamChat({ message, city }, onChunk, onComplete) {
+  let delivered = false;
+  fetchStream(
+    'chat',
+    { message, city },
+    (chunk) => {
+      delivered = true;
+      onChunk(chunk);
+    },
+    onComplete,
+    () => {
+      if (delivered) {
+        onComplete();
+        return;
+      }
+      enableDemoMode();
+      streamDemoReply(demoChatReply({ message, city }), onChunk, onComplete);
+    }
+  );
 }

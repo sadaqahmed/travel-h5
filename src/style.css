@@ -1,296 +1,218 @@
+/* Design tokens. Light is the default; [data-theme="dark"] is set on <html>. */
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  --bg: #f2f5f9;
+  --panel: #ffffff;
+  --panel-soft: #f4f6f9;
+  --text: #1f2a37;
+  --text-muted: #6b7c93;
+  --border: #e9edf2;
+  --accent: #0e9c86;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(14, 156, 134, 0.12);
+  --danger: #e5484d;
+  --success: #12a05c;
+  --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  --radius: 12px;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  --van-primary-color: var(--accent);
+  --van-background: var(--bg);
+  --van-background-2: var(--panel);
+  --van-text-color: var(--text);
+  --van-text-color-2: var(--text-muted);
+  --van-border-color: var(--border);
+  --van-nav-bar-background: var(--panel);
+  --van-nav-bar-icon-color: var(--text);
+  --van-nav-bar-text-color: var(--accent);
+  --van-nav-bar-title-text-color: var(--text);
+  --van-cell-background: var(--panel);
+  --van-cell-group-background: var(--panel);
+  --van-cell-text-color: var(--text);
+  --van-cell-value-color: var(--text-muted);
+  --van-cell-label-color: var(--text-muted);
+  --van-field-label-color: var(--text-muted);
+  --van-field-input-text-color: var(--text);
+  --van-checkbox-label-color: var(--text);
+  --van-checkbox-checked-icon-color: var(--accent);
+  --van-tabbar-background: var(--panel);
+  --van-tabbar-item-text-color: var(--text-muted);
+  --van-tabbar-item-active-color: var(--accent);
+  --van-popup-background: var(--panel);
+  --van-picker-background: var(--panel);
+  --van-collapse-item-content-background: var(--panel);
+  --van-collapse-item-content-text-color: var(--text);
+  --van-empty-description-color: var(--text-muted);
+  --van-notice-bar-background: var(--accent-soft);
+  --van-notice-bar-text-color: var(--accent);
+  --van-search-background: transparent;
+  --van-search-content-background: var(--panel-soft);
+  --van-tag-default-color: var(--text-muted);
+  --van-loading-spinner-color: var(--accent);
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
+[data-theme="dark"] {
+  --bg: #070b12;
+  --panel: #0d1520;
+  --panel-soft: #121d2b;
+  --text: #e9f0f8;
+  --text-muted: #8ba0b8;
+  --border: #1c2a3a;
+  --accent: #2ce8c0;
+  --accent-contrast: #04211b;
+  --accent-soft: rgba(44, 232, 192, 0.14);
+  --danger: #ff6b6b;
+  --success: #2ce8c0;
+  --shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+  --van-background: var(--bg);
+  --van-background-2: var(--panel);
+  --van-background-3: var(--panel-soft);
+  --van-text-color: var(--text);
+  --van-text-color-2: var(--text-muted);
+  --van-text-color-3: #6b8199;
+  --van-active-color: var(--panel-soft);
+  --van-border-color: var(--border);
+  --van-nav-bar-background: var(--panel);
+  --van-nav-bar-icon-color: var(--text);
+  --van-nav-bar-text-color: var(--accent);
+  --van-nav-bar-title-text-color: var(--text);
+  --van-cell-background: var(--panel);
+  --van-cell-group-background: var(--panel);
+  --van-cell-text-color: var(--text);
+  --van-cell-label-color: var(--text-muted);
+  --van-cell-value-color: var(--text-muted);
+  --van-cell-border-color: var(--border);
+  --van-cell-active-color: var(--panel-soft);
+  --van-field-label-color: var(--text-muted);
+  --van-field-input-text-color: var(--text);
+  --van-field-placeholder-text-color: #5d7690;
+  --van-checkbox-label-color: var(--text);
+  --van-checkbox-border-color: #2b3d51;
+  --van-checkbox-checked-icon-color: var(--accent);
+  --van-tabbar-background: var(--panel);
+  --van-tabbar-item-text-color: var(--text-muted);
+  --van-tabbar-item-active-color: var(--accent);
+  --van-tabbar-item-active-background: transparent;
+  --van-popup-background: var(--panel);
+  --van-picker-background: var(--panel);
+  --van-picker-option-text-color: var(--text);
+  --van-picker-mask-color: linear-gradient(180deg, rgba(13, 21, 32, 0.9), rgba(13, 21, 32, 0.4)),
+    linear-gradient(0deg, rgba(13, 21, 32, 0.9), rgba(13, 21, 32, 0.4));
+  --van-collapse-item-content-background: var(--panel);
+  --van-collapse-item-content-text-color: var(--text);
+  --van-empty-description-color: var(--text-muted);
+  --van-notice-bar-background: var(--accent-soft);
+  --van-notice-bar-text-color: var(--accent);
+  --van-search-background: transparent;
+  --van-search-content-background: var(--panel-soft);
+  --van-search-left-icon-color: var(--text-muted);
+  --van-skeleton-paragraph-background: #162232;
+  --van-skeleton-avatar-background: #162232;
+  --van-tag-default-color: var(--text-muted);
+  --van-button-default-background: var(--panel-soft);
+  --van-button-default-color: var(--text);
+  --van-button-default-border-color: var(--border);
+  --van-button-plain-background: transparent;
+  --van-toast-background: rgba(18, 29, 43, 0.96);
+  --van-toast-text-color: var(--text);
+  --van-loading-spinner-color: var(--accent);
+  --van-progress-inactive-color: var(--panel-soft);
+
+  color-scheme: dark;
 }
 
-body {
-  margin: 0;
-}
-
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
-}
-
-.counter {
-  font-size: 16px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 2px solid transparent;
-  transition: border-color 0.3s;
-  margin-bottom: 24px;
-
-  &:hover {
-    border-color: var(--accent-border);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-}
-
-.hero {
-  position: relative;
-
-  .base,
-  .framework,
-  .vite {
-    inset-inline: 0;
-    margin: 0 auto;
-  }
-
-  .base {
-    width: 170px;
-    position: relative;
-    z-index: 0;
-  }
-
-  .framework,
-  .vite {
-    position: absolute;
-  }
-
-  .framework {
-    z-index: 1;
-    top: 34px;
-    height: 28px;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
-      scale(1.4);
-  }
-
-  .vite {
-    z-index: 0;
-    top: 107px;
-    height: 26px;
-    width: auto;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
-      scale(0.8);
-  }
-}
-
-#app {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+* {
   box-sizing: border-box;
 }
 
-#center {
-  display: flex;
-  flex-direction: column;
-  gap: 25px;
-  place-content: center;
-  place-items: center;
-  flex-grow: 1;
-
-  @media (max-width: 1024px) {
-    padding: 32px 20px 24px;
-    gap: 18px;
-  }
-}
-
-#next-steps {
-  display: flex;
-  border-top: 1px solid var(--border);
-  text-align: left;
-
-  & > div {
-    flex: 1 1 0;
-    padding: 32px;
-    @media (max-width: 1024px) {
-      padding: 24px 20px;
-    }
-  }
-
-  .icon {
-    margin-bottom: 16px;
-    width: 22px;
-    height: 22px;
-  }
-
-  @media (max-width: 1024px) {
-    flex-direction: column;
-    text-align: center;
-  }
-}
-
-#docs {
-  border-right: 1px solid var(--border);
-
-  @media (max-width: 1024px) {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-}
-
-#next-steps ul {
-  list-style: none;
+html,
+body {
+  margin: 0;
   padding: 0;
-  display: flex;
-  gap: 8px;
-  margin: 32px 0 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
 
-  .logo {
-    height: 18px;
+#app {
+  max-width: 750px;
+  margin: 0 auto;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.offline-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Route entrance: a plain CSS animation on the view root, so mounting never
+   depends on a transitionend event that may not fire. */
+.page-container {
+  animation: view-in 0.2s ease both;
+}
+
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
-
-  a {
-    color: var(--text-h);
-    font-size: 16px;
-    border-radius: 6px;
-    background: var(--social-bg);
-    display: flex;
-    padding: 6px 12px;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: box-shadow 0.3s;
-
-    &:hover {
-      box-shadow: var(--shadow);
-    }
-    .button-icon {
-      height: 18px;
-      width: 18px;
-    }
-  }
-
-  @media (max-width: 1024px) {
-    margin-top: 20px;
-    flex-wrap: wrap;
-    justify-content: center;
-
-    li {
-      flex: 1 1 calc(50% - 8px);
-    }
-
-    a {
-      width: 100%;
-      justify-content: center;
-      box-sizing: border-box;
-    }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
-#spacer {
-  height: 88px;
-  border-top: 1px solid var(--border);
-  @media (max-width: 1024px) {
-    height: 48px;
+@media (prefers-reduced-motion: reduce) {
+  .page-container {
+    animation: none;
   }
 }
 
-.ticks {
-  position: relative;
-  width: 100%;
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: -4.5px;
-    border: 5px solid transparent;
+/* Print: hand the plan to paper without the app chrome. */
+@media print {
+  html,
+  body,
+  #app {
+    background: #fff;
+    color: #111;
   }
 
-  &::before {
-    left: 0;
-    border-left-color: var(--border);
+  .van-nav-bar,
+  .van-tabbar,
+  .van-popup,
+  .van-toast,
+  .van-notice-bar,
+  .detail-footer,
+  .no-print {
+    display: none !important;
   }
-  &::after {
-    right: 0;
-    border-right-color: var(--border);
+
+  .page-container {
+    padding-bottom: 0 !important;
+    background: #fff !important;
+  }
+
+  .card {
+    break-inside: avoid;
+    box-shadow: none !important;
+    border: 1px solid #ddd;
+  }
+
+  .van-collapse-item__content {
+    padding-bottom: 8px;
   }
 }

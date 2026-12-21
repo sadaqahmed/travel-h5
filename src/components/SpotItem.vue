@@ -43,7 +43,7 @@ defineProps({
 .spot-name {
   font-size: 16px;
   font-weight: 600;
-  color: #323233;
+  color: var(--text);
   margin-bottom: 8px;
 }
 
@@ -59,12 +59,12 @@ defineProps({
   align-items: center;
   gap: 4px;
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .spot-desc {
   font-size: 14px;
-  color: #969799;
+  color: var(--text-muted);
   line-height: 1.5;
 }
 </style>
