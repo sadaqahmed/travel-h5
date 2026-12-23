@@ -5,7 +5,8 @@
 const ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
 const CACHE_PREFIX = 'travel-weather:';
 const CACHE_TTL = 30 * 60 * 1000; // 30 minutes
-const TIMEOUT = 6000;
+const TIMEOUT = 10000;
+const ATTEMPTS = 2;
 
 // WMO weather interpretation codes used by Open-Meteo.
 const WMO = {
@@ -129,39 +130,47 @@ export async function getForecast({ lat, lon, timezone, start, days } = {}) {
     forecast_days: '7'
   });
 
+  const url = `${ENDPOINT}?${params.toString()}`;
+  // Both attempts share one abort budget, so a slow network cannot stretch the wait:
+  // the first attempt is retried once on a network error or an abort, without a delay.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT);
   try {
-    const response = await fetch(`${ENDPOINT}?${params.toString()}`, { signal: controller.signal });
-    if (!response.ok) return unavailable(`Forecast service answered ${response.status}.`);
-    const json = await response.json();
-    const daily = json && json.daily;
-    if (!daily || !Array.isArray(daily.time) || !daily.time.length) {
-      return unavailable('The forecast response was empty.');
+    for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) return unavailable(`Forecast service answered ${response.status}.`);
+        const json = await response.json();
+        const daily = json && json.daily;
+        if (!daily || !Array.isArray(daily.time) || !daily.time.length) {
+          return unavailable('The forecast response was empty.');
+        }
+
+        const byDate = {};
+        daily.time.forEach((date, index) => {
+          const info = weatherInfo(daily.weather_code ? daily.weather_code[index] : 2);
+          byDate[date] = {
+            code: info.code,
+            condition: info.condition,
+            icon: info.icon,
+            tempMax: round(daily.temperature_2m_max ? daily.temperature_2m_max[index] : null),
+            tempMin: round(daily.temperature_2m_min ? daily.temperature_2m_min[index] : null),
+            rain: round(daily.precipitation_probability_max ? daily.precipitation_probability_max[index] : 0) || 0,
+            sunrise: clock(daily.sunrise ? daily.sunrise[index] : ''),
+            sunset: clock(daily.sunset ? daily.sunset[index] : '')
+          };
+        });
+
+        // The full seven-day window is cached so a longer trip can reuse it.
+        const payload = { ok: true, byDate, note: '' };
+        const sliced = sliceForTrip(payload, startDate, tripDays, false);
+        if (!sliced.ok) return sliced;
+        writeCache(key, payload);
+        return sliced;
+      } catch (error) {
+        // Network error or abort: fall through to the retry, then give up quietly.
+      }
     }
-
-    const byDate = {};
-    daily.time.forEach((date, index) => {
-      const info = weatherInfo(daily.weather_code ? daily.weather_code[index] : 2);
-      byDate[date] = {
-        code: info.code,
-        condition: info.condition,
-        icon: info.icon,
-        tempMax: round(daily.temperature_2m_max ? daily.temperature_2m_max[index] : null),
-        tempMin: round(daily.temperature_2m_min ? daily.temperature_2m_min[index] : null),
-        rain: round(daily.precipitation_probability_max ? daily.precipitation_probability_max[index] : 0) || 0,
-        sunrise: clock(daily.sunrise ? daily.sunrise[index] : ''),
-        sunset: clock(daily.sunset ? daily.sunset[index] : '')
-      };
-    });
-
-    // The full seven-day window is cached so a longer trip can reuse it.
-    const payload = { ok: true, byDate, note: '' };
-    const sliced = sliceForTrip(payload, startDate, tripDays, false);
-    if (!sliced.ok) return sliced;
-    writeCache(key, payload);
-    return sliced;
-  } catch (error) {
     return unavailable('Forecast unavailable: the weather service could not be reached.');
   } finally {
     clearTimeout(timer);

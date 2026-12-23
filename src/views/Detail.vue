@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { showToast } from 'vant';
 import { getTravelRecommend, getTrip, saveTrip } from '../utils/api';
+import { getForecast } from '../utils/weather';
+import { findCity } from '../data/cities';
 import { demoMode } from '../utils/mode';
 import SpotItem from '../components/SpotItem.vue';
 import BudgetTable from '../components/BudgetTable.vue';
@@ -12,6 +14,7 @@ import PackingList from '../components/PackingList.vue';
 const loading = ref(false);
 const saving = ref(false);
 const saved = ref(false);
+const weatherLoading = ref(false);
 const errorMsg = ref('');
 const router = useRouter();
 const route = useRoute();
@@ -79,6 +82,64 @@ onMounted(() => {
   fetchRecommend();
 });
 
+// Fills the loaded plan in place, so the weather strip, sunrise/sunset and confidence
+// appear without rebuilding the itinerary.
+const applyForecast = (forecast) => {
+  const plan = tripData.value;
+  let sunrise = '';
+  let sunset = '';
+  plan.dailyItinerary.forEach((day) => {
+    const today = forecast.byDate[day.date];
+    if (!today) return;
+    day.weather = {
+      code: today.code,
+      condition: today.condition,
+      icon: today.icon,
+      tempMax: today.tempMax,
+      tempMin: today.tempMin,
+      rain: today.rain,
+      sunrise: today.sunrise,
+      sunset: today.sunset
+    };
+    if (!sunrise && today.sunrise) sunrise = today.sunrise;
+    if (!sunset && today.sunset) sunset = today.sunset;
+  });
+  plan.weatherInfo = { sunrise, sunset, source: 'Open-Meteo' };
+  plan.confidence = Math.min(100, (Number(plan.confidence) || 0) + 10);
+  const base = String(plan.confidenceNote || '')
+    .replace(/,?\s*no live forecast for these dates/gi, '')
+    .replace(/\.$/, '')
+    .trim();
+  plan.confidenceNote = base
+    ? `${base}, +10 live forecast loaded.`
+    : 'Plan confidence: +10 live forecast loaded.';
+};
+
+// The plan is shown first and the forecast hydrates it afterwards, so an unreachable or
+// slow weather service never delays the itinerary.
+const hydrateWeather = async () => {
+  const plan = tripData.value;
+  if (!plan || plan.weatherInfo || weatherLoading.value) return;
+  const city = findCity(plan.city);
+  if (!city) return;
+  weatherLoading.value = true;
+  try {
+    const forecast = await getForecast({
+      lat: city.lat,
+      lon: city.lon,
+      timezone: city.timezone,
+      start: plan.startDate,
+      days: plan.days
+    });
+    if (plan !== tripData.value) return; // another plan was opened meanwhile
+    if (forecast && forecast.ok) applyForecast(forecast);
+  } catch (e) {
+    // No live weather is not an error: the plan already reads well without it.
+  } finally {
+    weatherLoading.value = false;
+  }
+};
+
 // Two ways to open this page: a saved trip (?tripId=...) or new parameters (?city=&budget=&days=&start=)
 const fetchRecommend = async () => {
   loading.value = true;
@@ -102,6 +163,7 @@ const fetchRecommend = async () => {
     if (res && res.success && res.data) {
       tripData.value = res.data;
       activeDays.value = res.data.dailyItinerary.map((day) => day.day);
+      hydrateWeather();
     } else {
       errorMsg.value = (res && res.message) || 'Failed to load trip plan.';
     }
@@ -256,6 +318,9 @@ const temperature = (weather) => {
                 <span class="wx-condition">{{ day.weather.condition }}</span>
                 <span class="wx-temp" v-if="temperature(day.weather)">{{ temperature(day.weather) }}</span>
                 <span class="wx-rain">Rain {{ day.weather.rain }}%</span>
+              </div>
+              <div class="weather-strip weather-checking no-print" v-else-if="weatherLoading">
+                <span>Checking the forecast…</span>
               </div>
               <div class="day-meta">
                 <span class="day-tickets" v-if="day.ticketTotal != null">Tickets ¥{{ day.ticketTotal }}</span>
@@ -564,6 +629,10 @@ const temperature = (weather) => {
 }
 .wx-rain {
   margin-left: auto;
+}
+.weather-checking {
+  opacity: 0.7;
+  font-style: italic;
 }
 
 /* Day meta and walking legs */

@@ -12,6 +12,7 @@ const DEFAULT_CITY = 'Chengdu';
 const SLOTS = ['morning', 'afternoon', 'evening'];
 const RAIN_SWAP_THRESHOLD = 55; // percent chance of rain that moves a slot indoors
 const WALK_KMH = 4.5;
+const DAY_AREA_KM = 4.5; // a day's three stops should sit this close to each other
 
 const WEEKDAY_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 const WEEKDAY_NAME = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -97,6 +98,23 @@ const haversineKm = (from, to) => {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a)));
 };
 
+// Spots without coordinates cannot be routed, so they never win a "nearest" comparison.
+const distanceKm = (from, to) =>
+  hasCoords(from) && hasCoords(to) ? haversineKm(from, to) : Infinity;
+
+const nearestSpot = (from, candidates) => {
+  let best = null;
+  let bestKm = Infinity;
+  candidates.forEach((spot) => {
+    const km = distanceKm(from, spot);
+    if (km < bestKm) {
+      bestKm = km;
+      best = spot;
+    }
+  });
+  return best;
+};
+
 const mapsSearchUrl = (spot) =>
   hasCoords(spot) ? `https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lon}` : '';
 
@@ -129,25 +147,46 @@ const slotScore = (spot, slot, rainy) => {
 
 // Usage is subtracted so a second day does not simply repeat the first; once every spot
 // has been used the least-used ones come back.
-const assignSlots = (pool, rainy, usage) => {
-  const picked = {};
-  const usedToday = new Set();
-  SLOTS.forEach((slot) => {
-    let best = null;
-    let bestScore = -Infinity;
-    pool.forEach((spot) => {
-      if (usedToday.has(spot.name)) return;
-      const score = slotScore(spot, slot, rainy) - (usage.get(spot.name) || 0) * 10;
-      if (score > bestScore) {
-        bestScore = score;
-        best = spot;
-      }
-    });
-    if (!best) return;
-    usedToday.add(best.name);
-    picked[slot] = best;
+const bestForSlot = (pool, slot, rainy, usage, taken) => {
+  let best = null;
+  let bestScore = -Infinity;
+  pool.forEach((spot) => {
+    if (taken.has(spot.name)) return;
+    const score = slotScore(spot, slot, rainy) - (usage.get(spot.name) || 0) * 10;
+    if (score > bestScore) {
+      bestScore = score;
+      best = spot;
+    }
   });
-  return picked;
+  return best;
+};
+
+// Three stops per day, ordered by proximity so the legs stay walkable: the morning anchor
+// comes from the seeded scoring, then each next stop is the nearest candidate to the one
+// before it. Spots used on earlier days are skipped while a fresh candidate remains.
+// The slot names simply follow that order, so morning is the first spot chosen.
+const pickDaySpots = (candidates, rainy, usage) => {
+  const ordered = [];
+  const taken = new Set();
+  const take = (spot) => {
+    if (!spot || taken.has(spot.name)) return false;
+    taken.add(spot.name);
+    ordered.push(spot);
+    return true;
+  };
+
+  // A day should stay in one area: an anchor with no walking-distance neighbour would
+  // force every leg of that day into a cross-town hop.
+  const anchored = candidates.filter((spot) =>
+    candidates.some((other) => other !== spot && distanceKm(spot, other) <= DAY_AREA_KM)
+  );
+  take(bestForSlot(anchored.length ? anchored : candidates, 'morning', rainy, usage, taken));
+  while (ordered.length < SLOTS.length) {
+    const free = candidates.filter((spot) => !taken.has(spot.name));
+    const fresh = free.filter((spot) => !(usage.get(spot.name) || 0));
+    if (!take(nearestSpot(ordered[ordered.length - 1], fresh.length ? fresh : free))) break;
+  }
+  return ordered;
 };
 
 // ---------------------------------------------------------------- plan pieces
@@ -173,7 +212,7 @@ const toPlanSpot = (spot, slot, swapped) => ({
 
 const legHint = (km, minutes, toSpot) => {
   if (km <= 1.2) return `Walk it — ${minutes} min on foot`;
-  if (km <= 5) return `Short hop: ${toSpot.transport}`;
+  if (km <= DAY_AREA_KM) return `Walkable — ${minutes} min on foot, or ${toSpot.transport}`;
   return `Too far to walk — ${toSpot.transport}`;
 };
 
@@ -191,7 +230,7 @@ const buildLegs = (slotSpots) => {
       minutes,
       meters: Math.max(10, Math.round((km * 1000) / 10) * 10),
       kilometers: Math.round(km * 10) / 10,
-      walkable: km <= 3,
+      walkable: km <= DAY_AREA_KM,
       hint: legHint(km, minutes, to)
     });
   }
@@ -320,17 +359,19 @@ export async function buildDemoPlan({ city, budget, days, start, weather } = {})
 
   const dailyItinerary = dates.map((date, index) => {
     const weekday = date.getDay();
+    // A spot closed that weekday is never chosen; the whole list is only the fallback
+    // for a city where fewer than three spots are open.
     const open = baseOrder.filter((spot) => !closedWeekdays(spot.hours).includes(weekday));
-    const pool = open.length >= 3 ? open : baseOrder;
+    const pool = open.length ? open : baseOrder;
     // A rotation that is coprime with most pool sizes, so a long trip does not fall
     // back into exactly the same three stops as day one.
     const offset = (index * 5) % pool.length;
     const rotated = pool.slice(offset).concat(pool.slice(0, offset));
 
-    const dry = assignSlots(rotated, false, usage);
+    const dryOrder = pickDaySpots(rotated, false, usage);
     const today = forecast && forecast.ok ? forecast.byDate[isoDate(date)] : null;
     const rainy = Boolean(today && today.rain >= RAIN_SWAP_THRESHOLD);
-    const picks = rainy ? assignSlots(rotated, true, usage) : dry;
+    const order = rainy ? pickDaySpots(rotated, true, usage) : dryOrder;
 
     const day = {
       day: index + 1,
@@ -341,10 +382,9 @@ export async function buildDemoPlan({ city, budget, days, start, weather } = {})
     };
 
     const slotSpots = [];
-    SLOTS.forEach((slot) => {
-      const spot = picks[slot];
-      if (!spot) return;
-      const swapped = rainy && Boolean(dry[slot]) && dry[slot].name !== spot.name;
+    order.forEach((spot, slotIndex) => {
+      const slot = SLOTS[slotIndex];
+      const swapped = rainy && Boolean(dryOrder[slotIndex]) && dryOrder[slotIndex].name !== spot.name;
       if (swapped) day.weatherSwapped = true;
       day[slot] = toPlanSpot(spot, slot, swapped);
       slotSpots.push(spot);
@@ -561,7 +601,7 @@ const writeLocalTrips = (trips) => {
 };
 
 export async function saveLocalTrip({ city, budget, days, start }) {
-  const plan = await buildDemoPlan({ city, budget, days, start });
+  const plan = await buildDemoPlan({ city, budget, days, start, weather: null });
   const trip = {
     id: `local-${Date.now().toString(36)}`,
     plan,

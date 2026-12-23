@@ -40,7 +40,9 @@ export function getCities() {
 export function getTravelRecommend(data) {
   return withFallback(
     () => request.post('/api/travel/recommend', data),
-    async () => ok(await buildDemoPlan(data), 'Plan generated locally')
+    // The plan renders immediately; Detail.vue hydrates the forecast afterwards,
+    // so a slow weather service never blocks the itinerary.
+    async () => ok(await buildDemoPlan({ ...data, weather: null }), 'Plan generated locally')
   );
 }
 
