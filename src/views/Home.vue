@@ -5,21 +5,47 @@ import { showToast } from 'vant';
 import { getCities } from '../utils/api';
 import { demoMode } from '../utils/mode';
 import { theme, toggleTheme } from '../utils/theme';
+import { findCity } from '../data/cities';
 
 const FAVOURITES_KEY = 'travel-favourites';
+
+const isoDay = (date) => {
+  const month = `${date.getMonth() + 1}`.padStart(2, '0');
+  const day = `${date.getDate()}`.padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+};
+
+const today = new Date();
+const todayIso = isoDay(today);
 
 const router = useRouter();
 
 const formData = reactive({
   city: '',
   budget: null,
-  days: null
+  days: null,
+  start: todayIso
 });
 const showCityPicker = ref(false);
+const showCalendar = ref(false);
 const loading = ref(true);
 const search = ref('');
-const cities = ref([]); // [{ name, tagline }]
+const cities = ref([]); // [{ name, tagline, bestSeason }]
 const favourites = ref([]); // city names
+
+// The forecast only reaches a week out, but a date picker should still allow a later trip.
+const minDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+const maxDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 60);
+
+const startLabel = computed(() => {
+  if (!formData.start) return '';
+  const [year, month, day] = formData.start.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+});
 
 const cityColumns = computed(() => cities.value.map((city) => ({ text: city.name, value: city.name })));
 
@@ -44,20 +70,26 @@ const keyword = computed(() => search.value.trim().toLowerCase());
 const matches = (city) =>
   !keyword.value ||
   city.name.toLowerCase().includes(keyword.value) ||
-  city.tagline.toLowerCase().includes(keyword.value);
+  city.tagline.toLowerCase().includes(keyword.value) ||
+  city.bestSeason.toLowerCase().includes(keyword.value);
 
 const favouriteCities = computed(() => cities.value.filter((city) => isFavourite(city.name)).filter(matches));
 const otherCities = computed(() => cities.value.filter((city) => !isFavourite(city.name)).filter(matches));
 const noMatches = computed(() => !loading.value && !favouriteCities.value.length && !otherCities.value.length);
 
-// The API returns plain names; the offline demo also ships a tagline per city.
+// The API may return plain names or objects; the local city data fills in the research fields.
 const normalizeCities = (list) =>
   list
-    .map((item) =>
-      typeof item === 'string'
-        ? { name: item, tagline: '' }
-        : { name: item.name || item.city || '', tagline: item.tagline || '' }
-    )
+    .map((item) => {
+      const source = typeof item === 'string' ? { name: item } : item || {};
+      const name = source.name || source.city || '';
+      const local = findCity(name);
+      return {
+        name,
+        tagline: source.tagline || (local ? local.tagline : ''),
+        bestSeason: source.bestSeason || (local ? local.bestSeason : '')
+      };
+    })
     .filter((city) => city.name);
 
 const loadFavourites = () => {
@@ -106,9 +138,15 @@ const handleSubmit = () => {
     query: {
       city: formData.city,
       budget: formData.budget,
-      days: formData.days
+      days: formData.days,
+      start: formData.start || todayIso
     }
   });
+};
+
+const handleDateConfirm = (date) => {
+  formData.start = isoDay(date);
+  showCalendar.value = false;
 };
 
 const goPage = (path) => {
@@ -161,6 +199,13 @@ const handleCancel = () => {
           @click="showCityPicker = true" />
         <van-field v-model="formData.budget" type="number" label="Budget (RMB)" placeholder="Total budget per person, e.g. 3000" />
         <van-field v-model="formData.days" type="digit" label="Days" placeholder="1 to 7 days" />
+        <van-field
+          :model-value="startLabel"
+          readonly
+          is-link
+          label="Start date"
+          placeholder="Today"
+          @click="showCalendar = true" />
         <div class="submit-btn">
           <van-button type="primary" round block @click="handleSubmit">Start Planning</van-button>
         </div>
@@ -200,6 +245,7 @@ const handleCancel = () => {
               <div class="city-info">
                 <div class="city-name">{{ city.name }}</div>
                 <div class="city-tagline" v-if="city.tagline">{{ city.tagline }}</div>
+                <div class="city-season" v-if="city.bestSeason">Best season: {{ city.bestSeason }}</div>
               </div>
               <van-icon
                 name="star"
@@ -221,6 +267,7 @@ const handleCancel = () => {
               <div class="city-info">
                 <div class="city-name">{{ city.name }}</div>
                 <div class="city-tagline" v-if="city.tagline">{{ city.tagline }}</div>
+                <div class="city-season" v-if="city.bestSeason">Best season: {{ city.bestSeason }}</div>
               </div>
               <van-icon
                 name="star-o"
@@ -241,6 +288,13 @@ const handleCancel = () => {
       @confirm="handleConfirm"
       @cancel="handleCancel" />
   </van-popup>
+  <van-calendar
+    v-model:show="showCalendar"
+    :min-date="minDate"
+    :max-date="maxDate"
+    :show-title="false"
+    color="var(--accent)"
+    @confirm="handleDateConfirm" />
 </template>
 
 <style scoped>
@@ -349,6 +403,12 @@ const handleCancel = () => {
 .city-tagline {
   font-size: 12px;
   color: var(--text-muted);
+  margin-top: 2px;
+}
+.city-season {
+  font-size: 12px;
+  color: var(--text-muted);
+  opacity: 0.85;
   margin-top: 2px;
 }
 .star {

@@ -35,12 +35,12 @@ export function getCities() {
 
 /**
  * Get a trip recommendation.
- * @param {{city: string, budget: number, days: number}} data
+ * @param {{city: string, budget: number, days: number, start?: string}} data
  */
 export function getTravelRecommend(data) {
   return withFallback(
     () => request.post('/api/travel/recommend', data),
-    () => ok(buildDemoPlan(data), 'Plan generated locally')
+    async () => ok(await buildDemoPlan(data), 'Plan generated locally')
   );
 }
 
@@ -48,7 +48,7 @@ export function getTravelRecommend(data) {
 export function saveTrip(data) {
   return withFallback(
     () => request.post('/api/trips', data),
-    () => ok(saveLocalTrip(data), 'Trip saved in this browser')
+    async () => ok(await saveLocalTrip(data), 'Trip saved in this browser')
   );
 }
 

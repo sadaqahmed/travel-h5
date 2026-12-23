@@ -48,6 +48,32 @@ The hosted build has no server to keep an API key on, so the assistant is **brin
 - **Three tiers, in order:** the Spring Boot backend if it is running → your own model if a key is saved → the built-in demo replies with a visible notice. No tier ever fails silently.
 - Errors are turned into readable sentences: a rejected key says so, a 429 says to wait, and a blocked endpoint says the endpoint was unreachable (some providers refuse browser CORS requests).
 
+## Run it as an agent skill
+
+`skill/` packages this planner for AI coding agents (Claude Code, Codex, Cursor — anything that reads `SKILL.md`). No app, no backend, no API key:
+
+```bash
+node skill/scripts/plan.mjs --city Chengdu --budget 3000 --days 3
+node skill/scripts/plan.mjs --city Shanghai --budget 8000 --days 5 --style premium --weather --json
+```
+
+- `skill/SKILL.md` — when to use it, every flag, the full output schema, worked examples
+- `skill/data/cities.json` — 12 cities, 144 attractions with coordinates, opening hours, ticket prices and transport lines
+- `skill/scripts/plan.mjs` — deterministic planner; `--weather` pulls a live Open-Meteo forecast and moves indoor sights up on rainy days
+
+Same inputs always produce the same plan, the JSON matches the documented schema, and a failed weather call degrades to a plan without weather instead of an error.
+
+## What makes the plan feel real
+
+- **Live forecasts** — every day card carries the real Open-Meteo forecast for that date: condition, high/low, rain probability, sunrise and sunset. Unavailable dates are simply omitted.
+- **Opening hours** — a closed-on-Monday museum is never scheduled on a Monday; if a headline attraction is closed during your dates you get a warning instead of a wasted morning.
+- **Walking legs** — distance and minutes between consecutive sights, computed from real coordinates, with a transit hint where walking does not make sense.
+- **Maps** — every sight and every day route opens in Google Maps from its coordinates.
+- **Plan confidence** — a 0-100 chip: base score, up when a live forecast backs the plan and the budget covers a median day, down when the budget is tight or sights had to be swapped for rain.
+- **Honest pricing** — tickets are summed from the scheduled sights, shown as CNY estimates, with a visible "checked December 2026" disclaimer.
+
+
+
 ## Pages
 
 | Route | Page | What it does |

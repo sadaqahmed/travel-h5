@@ -21,8 +21,12 @@ const activeDays = ref([]);
 const formData = reactive({
   city: '',
   budget: null,
-  days: null
+  days: null,
+  start: ''
 });
+
+const CONFIDENCE_HINT =
+  'Starts at 70 and adjusts for live weather, whether the budget covers a typical day in this city, and whether rain forced any stops indoors.';
 
 // Packing progress follows the trip, not the page: saved trips use their id, fresh plans use their inputs.
 const packingKey = computed(() => {
@@ -31,6 +35,13 @@ const packingKey = computed(() => {
   const days = tripData.value ? tripData.value.days : formData.days;
   const budget = tripData.value ? tripData.value.totalBudget : formData.budget;
   return `${city}:${days}:${budget}`;
+});
+
+const dateRange = computed(() => {
+  const plan = tripData.value;
+  if (!plan || !plan.startDate) return '';
+  if (!plan.endDate || plan.endDate === plan.startDate) return `Start date: ${plan.startDate}`;
+  return `Dates: ${plan.startDate} to ${plan.endDate}`;
 });
 
 const goToChat = () => {
@@ -64,10 +75,11 @@ onMounted(() => {
   formData.city = route.query.city;
   formData.budget = route.query.budget;
   formData.days = route.query.days;
+  formData.start = typeof route.query.start === 'string' ? route.query.start : '';
   fetchRecommend();
 });
 
-// Two ways to open this page: a saved trip (?tripId=...) or new parameters (?city=&budget=&days=)
+// Two ways to open this page: a saved trip (?tripId=...) or new parameters (?city=&budget=&days=&start=)
 const fetchRecommend = async () => {
   loading.value = true;
   errorMsg.value = '';
@@ -83,7 +95,8 @@ const fetchRecommend = async () => {
       res = await getTravelRecommend({
         city: formData.city,
         budget: Number(formData.budget),
-        days: Number(formData.days)
+        days: Number(formData.days),
+        start: formData.start || undefined
       });
     }
     if (res && res.success && res.data) {
@@ -106,7 +119,8 @@ const handleSave = async () => {
     const res = await saveTrip({
       city: tripData.value.city,
       budget: tripData.value.totalBudget,
-      days: tripData.value.days
+      days: tripData.value.days,
+      start: tripData.value.startDate
     });
     if (res.success) {
       saved.value = true;
@@ -146,6 +160,23 @@ const handleShare = async () => {
 const handlePrint = () => {
   window.print();
 };
+
+// Walking leg that leads into a given section, matched on the spot it arrives at.
+const legInto = (day, spot) => {
+  if (!day || !day.legs || !spot) return null;
+  return day.legs.find((leg) => leg.to === spot.spot) || null;
+};
+
+const legDistance = (leg) => (leg.meters < 1000 ? `${leg.meters} m` : `${(leg.meters / 1000).toFixed(1)} km`);
+
+const legLabel = (leg) =>
+  leg.walkable ? `${leg.minutes} min walk · ${legDistance(leg)}` : `${legDistance(leg)} apart`;
+
+const temperature = (weather) => {
+  if (!weather) return '';
+  if (weather.tempMax == null || weather.tempMin == null) return '';
+  return `${weather.tempMax}° / ${weather.tempMin}°`;
+};
 </script>
 
 <template>
@@ -172,9 +203,21 @@ const handlePrint = () => {
             <h2>{{ tripData.city }} {{ tripData.days }} Days</h2>
             <span v-if="demoMode" class="offline-badge">Offline demo</span>
           </div>
+          <div class="trip-date" v-if="tripData.startDate">{{ dateRange }}</div>
           <div class="trip-budget">Budget: {{ tripData.totalBudget }} RMB</div>
           <div class="trip-sub">
             Estimated cost per person: {{ tripData.estimatedCost }} RMB &middot; Plan type: {{ tripData.strategy }}
+          </div>
+          <div class="confidence-row no-print" v-if="tripData.confidence != null">
+            <span class="confidence-chip" :title="CONFIDENCE_HINT">Plan confidence {{ tripData.confidence }}%</span>
+            <span class="confidence-note">{{ tripData.confidenceNote || CONFIDENCE_HINT }}</span>
+          </div>
+          <div class="sun-row" v-if="tripData.weatherInfo && tripData.weatherInfo.sunrise">
+            <span class="sun-label">Sunrise</span>
+            <span class="sun-value">{{ tripData.weatherInfo.sunrise }}</span>
+            <span class="sun-label">Sunset</span>
+            <span class="sun-value">{{ tripData.weatherInfo.sunset }}</span>
+            <span class="sun-source">{{ tripData.weatherInfo.source }}</span>
           </div>
           <div class="overview-actions no-print">
             <van-button size="small" plain type="primary" icon="share-o" @click="handleShare">Share</van-button>
@@ -184,17 +227,64 @@ const handlePrint = () => {
         </div>
         <van-collapse class="trip-collapse" v-model="activeDays">
           <van-collapse-item v-for="day in tripData.dailyItinerary" :key="day.day"
-            :title="'Day ' + day.day" :name="day.day">
+            :title="'Day ' + day.day + (day.label ? ' · ' + day.label : '')" :name="day.day">
             <div class="day-schedule">
-              <div class="schedule-section">
+              <div class="weather-strip no-print" v-if="day.weather">
+                <svg class="wx-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <g v-if="day.weather.icon === 'sun'">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" />
+                  </g>
+                  <g v-else-if="day.weather.icon === 'rain'">
+                    <path d="M7 15h9.5a3.5 3.5 0 0 0 .3-7A5.2 5.2 0 0 0 6.9 7.6A3.8 3.8 0 0 0 7 15Z" />
+                    <path d="M8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5" />
+                  </g>
+                  <g v-else-if="day.weather.icon === 'snow'">
+                    <path d="M7 15h9.5a3.5 3.5 0 0 0 .3-7A5.2 5.2 0 0 0 6.9 7.6A3.8 3.8 0 0 0 7 15Z" />
+                    <circle class="filled" cx="8.5" cy="19" r="1" />
+                    <circle class="filled" cx="12.5" cy="19" r="1" />
+                    <circle class="filled" cx="16.5" cy="19" r="1" />
+                  </g>
+                  <g v-else-if="day.weather.icon === 'storm'">
+                    <path d="M7 14h9.5a3.5 3.5 0 0 0 .3-7A5.2 5.2 0 0 0 6.9 6.6A3.8 3.8 0 0 0 7 14Z" />
+                    <path class="filled" d="M12.5 15.5l-2.5 4h2l-1 3.5 3.5-4.5h-2z" />
+                  </g>
+                  <g v-else>
+                    <path d="M7 16h9.5a3.5 3.5 0 0 0 .3-7A5.2 5.2 0 0 0 6.9 8.6A3.8 3.8 0 0 0 7 16Z" />
+                  </g>
+                </svg>
+                <span class="wx-condition">{{ day.weather.condition }}</span>
+                <span class="wx-temp" v-if="temperature(day.weather)">{{ temperature(day.weather) }}</span>
+                <span class="wx-rain">Rain {{ day.weather.rain }}%</span>
+              </div>
+              <div class="day-meta">
+                <span class="day-tickets" v-if="day.ticketTotal != null">Tickets ¥{{ day.ticketTotal }}</span>
+                <a
+                  v-if="day.routeUrl"
+                  class="maps-link no-print"
+                  :href="day.routeUrl"
+                  target="_blank"
+                  rel="noopener noreferrer">Open route in Maps</a>
+              </div>
+              <div class="schedule-section" v-if="day.morning">
                 <div class="section-label morning">Morning</div>
                 <SpotItem :data="day.morning" />
               </div>
-              <div class="schedule-section">
+              <div class="leg-row no-print" v-if="legInto(day, day.afternoon)">
+                <span class="leg-line"></span>
+                <span class="leg-main">{{ legLabel(legInto(day, day.afternoon)) }}</span>
+                <span class="leg-hint">{{ legInto(day, day.afternoon).hint }}</span>
+              </div>
+              <div class="schedule-section" v-if="day.afternoon">
                 <div class="section-label afternoon">Afternoon</div>
                 <SpotItem :data="day.afternoon" />
               </div>
-              <div class="schedule-section">
+              <div class="leg-row no-print" v-if="legInto(day, day.evening)">
+                <span class="leg-line"></span>
+                <span class="leg-main">{{ legLabel(legInto(day, day.evening)) }}</span>
+                <span class="leg-hint">{{ legInto(day, day.evening).hint }}</span>
+              </div>
+              <div class="schedule-section" v-if="day.evening">
                 <div class="section-label evening">Evening</div>
                 <SpotItem :data="day.evening" />
               </div>
@@ -207,6 +297,7 @@ const handlePrint = () => {
           </div>
           <BudgetChart :data="tripData.budgetBreakdown" :total="tripData.totalBudget" />
           <BudgetTable :data="tripData.budgetBreakdown" :total="tripData.totalBudget" />
+          <div class="price-note">Prices are estimates in CNY and were checked in December 2026.</div>
         </div>
         <div class="card packing-card">
           <div class="section-title">
@@ -276,6 +367,11 @@ const handlePrint = () => {
   font-size: 20px;
   color: var(--text);
   margin: 0;
+}
+.trip-date {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 4px;
 }
 .trip-budget {
   font-size: 16px;
@@ -376,6 +472,152 @@ const handlePrint = () => {
 .trip-sub {
   margin-top: 8px;
   font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Plan confidence */
+.confidence-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.confidence-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  cursor: help;
+}
+.confidence-note {
+  flex: 1;
+  min-width: 160px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+/* Sunrise and sunset for the whole trip */
+.sun-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.sun-label {
+  color: var(--text-muted);
+}
+.sun-value {
+  color: var(--text);
+  font-weight: 600;
+}
+.sun-source {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--panel-soft);
+  border: 1px solid var(--border);
+  font-size: 11px;
+}
+
+/* Weather strip per day */
+.weather-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: var(--panel-soft);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.wx-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wx-icon .filled {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.wx-condition {
+  color: var(--text);
+  font-weight: 600;
+}
+.wx-temp {
+  color: var(--text);
+}
+.wx-rain {
+  margin-left: auto;
+}
+
+/* Day meta and walking legs */
+.day-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 0 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.day-tickets {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--panel-soft);
+}
+.maps-link {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+.maps-link:active {
+  opacity: 0.7;
+}
+.leg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 12px;
+  padding-left: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.leg-line {
+  width: 2px;
+  height: 18px;
+  border-radius: 1px;
+  background: var(--border);
+}
+.leg-main {
+  color: var(--text);
+  font-weight: 600;
+}
+.leg-hint {
+  flex: 1;
+  min-width: 140px;
+}
+.price-note {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.5;
   color: var(--text-muted);
 }
 </style>
